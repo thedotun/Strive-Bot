@@ -59,6 +59,8 @@ client.on(Events.MessageCreate, async (message) => {
     const commandName = args.shift().toLowerCase();
     const command = client.commands.get(commandName);
     if (!command) return;
+
+    const fullArgsString = args.join(' ').toLowerCase();
     const mockInteraction = {
         isChatInputCommand: () => true,
         commandName: commandName,
@@ -68,18 +70,6 @@ client.on(Events.MessageCreate, async (message) => {
         channel: message.channel,
         createdTimestamp: message.createdTimestamp,
         client: client,
-        options: {
-            getUser: (name) => {
-                if (name === 'target') {
-                    const mentionedUser = message.mentions.users.first();
-                    if (mentionedUser) return mentionedUser;
-                    if (args[0] && /^\d+$/.test(args[0])) {
-                        return client.users.cache.get(args[0]) || null;
-                    }
-                }
-                return null;
-            }
-        },
         reply: async (options) => {
             const content = typeof options === 'string' ? options : options.content;
             const embeds = options.embeds || [];
@@ -92,6 +82,24 @@ client.on(Events.MessageCreate, async (message) => {
             const botMsg = channelMessages.find(m => m.author.id === client.user.id);
             if (botMsg) return await botMsg.edit({ content, embeds });
             return await message.channel.send({ content, embeds });
+        },
+        options: {
+            getUser: (name) => {
+                if (name === 'target') {
+                    const mentionedUser = message.mentions.users.first();
+                    if (mentionedUser) return mentionedUser;
+                    const idArg = args.find(arg => /^\d+$/.test(arg));
+                    if (idArg) return client.users.cache.get(idArg) || null;
+                }
+                return null;
+            },
+            getString: (name) => {
+                if (name === 'type') {
+                    if (fullArgsString.includes('global')) return 'global';
+                    if (fullArgsString.includes('server')) return 'server';
+                }
+                return null;
+            }
         }
     };
 
@@ -99,8 +107,9 @@ client.on(Events.MessageCreate, async (message) => {
         await command.execute(mockInteraction);
     } catch (error) {
         console.error(error);
-        await message.channel.send('There was an error executing that prefix command.');
+        await message.channel.send(`There was an error executing that prefix command.\n "${error.message}"`);
     }
 });
+
 
 client.login(process.env.TOKEN);
