@@ -1,4 +1,5 @@
-const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const MAX_QUALITY = { size: 4096, extension: 'png', forceStatic: false };
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -20,20 +21,39 @@ module.exports = {
         const user = interaction.options.getUser('target') || interaction.user;
         const type = interaction.options.getString('type') || 'server';
 
-        let avatarUrl = '';
+        let member = null;
+        let usingServerAvatar = false;
 
         if (type === 'server' && interaction.guild) {
-            const member = await interaction.guild.members.fetch(user.id).catch(() => null);
-            avatarUrl = member?.displayAvatarURL({ dynamic: true, size: 4096 }) || user.displayAvatarURL({ dynamic: true, size: 4096 });
-        } else {
-            avatarUrl = user.displayAvatarURL({ dynamic: true, size: 4096 });
+            member = await interaction.guild.members.fetch(user.id).catch(() => null);
+            usingServerAvatar = Boolean(member?.avatar);
         }
 
-        const avatarEmbed = new EmbedBuilder()
-            .setTitle(`<:RightArrow:1517922607926738974> ${user.username}'s avatar`)
-            .setColor(0x5865F2)
-            .setImage(avatarUrl);
+        const source = usingServerAvatar ? member : user;
+        const avatarUrl = source.displayAvatarURL(MAX_QUALITY);
 
-        await interaction.reply({ embeds: [avatarEmbed] });
+        const isAnimated = avatarUrl.includes('.gif');
+
+        const formats = isAnimated ? ['gif', 'png', 'webp', 'jpg'] : ['png', 'webp', 'jpg'];
+        const row = new ActionRowBuilder().addComponents(
+            formats.map(ext =>
+                new ButtonBuilder()
+                    .setStyle(ButtonStyle.Link)
+                    .setLabel(ext.toUpperCase())
+                    .setURL(source.displayAvatarURL({
+                        size: 4096,
+                        extension: ext,
+                        forceStatic: ext !== 'gif',
+                    }))
+            )
+        );
+
+        const avatarEmbed = new EmbedBuilder()
+            .setTitle(`<:RightArrow:1517922607926738974> ${user.username}'s ${usingServerAvatar ? 'server' : 'global'} avatar`)
+            .setColor(0x5865F2)
+            .setImage(avatarUrl)
+            .setFooter({ text: `4096px • ${isAnimated ? 'GIF (animated)' : 'PNG (lossless)'}` });
+
+        await interaction.reply({ embeds: [avatarEmbed], components: [row] });
     },
 };
