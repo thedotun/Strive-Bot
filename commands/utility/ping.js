@@ -1,4 +1,3 @@
-// FIXED: Added MessageFlags to the destructured require statement below
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 
 module.exports = {
