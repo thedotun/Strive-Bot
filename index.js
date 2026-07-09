@@ -13,6 +13,7 @@ const PREFIX = 's!';
 
 client.once(Events.ClientReady, (readyClient) => {
     console.log(`i am le logged in 🎉 ==> ${readyClient.user.tag}`);
+    require('./commands/dev/restart').announceRestart(readyClient);
 });
 
 client.commands = new Collection();

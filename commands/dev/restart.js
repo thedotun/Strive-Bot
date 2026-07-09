@@ -6,6 +6,9 @@ const E_WARN = '<:warnorerror:1518666191093104721>';
 const E_OK = '<:success:1518659624998535318>';
 const E_ARROW = '<:RightArrow:1517922607926738974>';
 
+const PROJECT_ROOT = path.join(__dirname, '..', '..');
+const MARKER_FILE = path.join(PROJECT_ROOT, 'data', 'restart.json');
+
 async function isBotOwner(interaction) {
     if (process.env.OWNER_ID && interaction.user.id === process.env.OWNER_ID) return true;
 
@@ -17,7 +20,7 @@ async function isBotOwner(interaction) {
 }
 
 function loadCommandData() {
-    const commandsPath = path.join(process.cwd(), 'commands');
+    const commandsPath = path.join(PROJECT_ROOT, 'commands');
     const files = [];
 
     for (const entry of fs.readdirSync(commandsPath, { withFileTypes: true })) {
@@ -41,10 +44,10 @@ function loadCommandData() {
             if (command?.data && command?.execute) {
                 body.push(command.data.toJSON());
             } else {
-                problems.push(`\`${rel}\` — missing a "data" or "execute" export`);
+                problems.push(`\`${rel}\` - missing a "data" or "execute" export`);
             }
         } catch (err) {
-            problems.push(`\`${rel}\` — ${String(err.message || err).split('\n')[0]}`);
+            problems.push(`\`${rel}\` - ${String(err.message || err).split('\n')[0]}`);
         }
     }
 
@@ -79,15 +82,14 @@ module.exports = {
         if (refresh) {
             const { body, problems } = loadCommandData();
 
-            // uh oh
             if (problems.length) {
                 lines.push(`${E_WARN} **${problems.length} command file(s) failed to load:**`);
                 lines.push(...problems.slice(0, 8).map(p => `${E_ARROW} ${p}`));
                 if (!force) {
-                    lines.push('', `Restart **aborted** because if I didn't then the bot would die forever, try using \`force: True\` if you really want to restart.`);
+                    lines.push('', `Restart **stopped** to avoid a bootloop`);
                     return interaction.editReply(lines.join('\n'));
                 }
-                lines.push('', '`force: True` — restarting anyway. Brace yourself.');
+                lines.push('', '`force: True`, restarting anyway');
             }
 
             try {
@@ -99,21 +101,54 @@ module.exports = {
                 lines.unshift(`${E_OK} Refreshed **${deployed.length}** slash commands.`);
             } catch (err) {
                 console.error('[restart] Command refresh failed:', err);
-                lines.push(`${E_WARN} Discord rejected the command deploy: \`${String(err.message).slice(0, 200)}\``);
+                lines.push(`${E_WARN} This wasn't accepted: \`${String(err.message).slice(0, 200)}\``);
                 if (!force) {
-                    lines.push('', 'Restart **aborted**. Re-run with `force: True` to restart without refreshing.');
+                    lines.push('', 'Restart **stopped**. Re-run with `force: True` to restart without refreshing.');
                     return interaction.editReply(lines.join('\n'));
                 }
             }
         }
 
-        lines.push(`${E_ARROW} Restarting...`);
+        lines.push(`${E_ARROW} Restarting... `);
         await interaction.editReply(lines.join('\n'));
+        try {
+            const msg = await interaction.fetchReply();
+            fs.mkdirSync(path.dirname(MARKER_FILE), { recursive: true });
+            fs.writeFileSync(MARKER_FILE, JSON.stringify({
+                channelId: msg.channelId,
+                messageId: msg.id,
+                at: Date.now(),
+            }));
+        } catch (err) {
+            console.error('[restart] Failed to write restart marker:', err);
+        }
 
         console.log(`[restart] Restart requested by ${interaction.user.tag} (${interaction.user.id})`);
 
-        // in my case pm2 handles the restart, so we just exit and let it do its thing
+        // this setup uses pm2, so itll restart automatically on my side
         await interaction.client.destroy();
         process.exit(0);
+    },
+
+    async announceRestart(client) {
+        if (!fs.existsSync(MARKER_FILE)) return;
+
+        let data = null;
+        try {
+            data = JSON.parse(fs.readFileSync(MARKER_FILE, 'utf8'));
+        } catch { }
+        fs.rmSync(MARKER_FILE, { force: true });
+        if (!data?.channelId || !data?.messageId || !data?.at) return;
+
+        const downMs = Date.now() - data.at;
+        if (downMs > 10 * 60 * 1000) return;
+
+        const channel = await client.channels.fetch(data.channelId).catch(() => null);
+        if (!channel?.isTextBased()) return;
+
+        const msg = await channel.messages.fetch(data.messageId).catch(() => null);
+        await msg?.edit(`${msg.content}\n${E_OK} Back online, restart took **${(downMs / 1000).toFixed(1)}s**`).catch(() => { });
+
+        console.log(`Back online after ${(downMs / 1000).toFixed(1)}s`);
     },
 };
