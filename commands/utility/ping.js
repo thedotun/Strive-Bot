@@ -5,15 +5,17 @@ module.exports = {
         .setName('ping')
         .setDescription('Replies with Pong!'),
     async execute(interaction) {
-        const sent = await interaction.reply({ content: 'Pinging...', fetchReply: true, flags: MessageFlags.Ephemeral });
+        const sent = await interaction.reply({ content: 'Pinging...', flags: MessageFlags.Ephemeral, withResponse: true });
 
-        const roundtripLatency = sent.createdTimestamp - interaction.createdTimestamp;
-        const apiLatency = interaction.client.ws.ping;
+        const sentMessage = sent.resource?.message ?? sent;
+        const roundtripLatency = sentMessage.createdTimestamp - interaction.createdTimestamp;
+        const rawApiLatency = interaction.client.ws.ping;
+        const apiLatency = rawApiLatency === -1 ? 'Wait a bit (the bot just started) then try again' : `${rawApiLatency}ms`;
 
         await interaction.editReply(
             `## Pong!\n` +
             `<:RightArrow:1517922607926738974> Roundtrip Latency: **${roundtripLatency}ms**\n` +
-            `<:RightArrow:1517922607926738974> API Latency: **${apiLatency}ms**`
+            `<:RightArrow:1517922607926738974> API Latency: **${apiLatency}**`
         );
     },
 };

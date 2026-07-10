@@ -1,3 +1,4 @@
+require('dotenv').config({ path: process.env.BOT_ENV === 'test' ? '.env.test' : '.env', override: true });
 const fs = require('node:fs');
 const path = require('node:path');
 const { Client, Collection, Events, GatewayIntentBits, MessageFlags } = require('discord.js');
@@ -5,11 +6,12 @@ const client = new Client({
     intents: [
         GatewayIntentBits.Guilds,
         GatewayIntentBits.GuildMessages,
-        GatewayIntentBits.MessageContent
+        GatewayIntentBits.MessageContent,
+        GatewayIntentBits.GuildVoiceStates
     ]
 });
 
-const PREFIX = 's!';
+const PREFIX = 'stv!';
 
 client.once(Events.ClientReady, (readyClient) => {
     console.log(`i am le logged in 🎉 ==> ${readyClient.user.tag}`);
@@ -17,6 +19,8 @@ client.once(Events.ClientReady, (readyClient) => {
 });
 
 client.commands = new Collection();
+
+const aliases = JSON.parse(fs.readFileSync(path.join(__dirname, 'aliases.json'), 'utf8'));
 
 const foldersPath = path.join(__dirname, 'commands');
 const commandFolders = fs.readdirSync(foldersPath);
@@ -29,6 +33,9 @@ for (const folder of commandFolders) {
         const command = require(filePath);
         if ('data' in command && 'execute' in command) {
             client.commands.set(command.data.name, command);
+            for (const alias of aliases[command.data.name] ?? []) {
+                client.commands.set(alias, command);
+            }
         } else {
             console.log(`😨 the command at ${filePath} is missing a required "data" or "execute" property`);
         }

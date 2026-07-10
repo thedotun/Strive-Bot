@@ -1,18 +1,21 @@
 {
-  "name": "Strive Bot",
+  "name": "strive-bot",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "deploy": "node dihploy.js",
-    "start": "node --env-file=.env ."
+    "deploy": "node --env-file=.env dihploy.js",
+    "start": "node index.js",
+    "dev": "BOT_ENV=test bun --watch index.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "packageManager": "pnpm@11.8.0",
   "dependencies": {
-    "discord.js": "^14.26.4"
+    "@discordjs/opus": "^0.10.0",
+    "@discordjs/voice": "^0.19.2",
+    "discord.js": "^14.26.4",
+    "dotenv": "^17.4.2",
+    "libsodium-wrappers": "^0.8.4"
   }
 }

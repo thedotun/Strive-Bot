@@ -25,7 +25,12 @@ const rest = new REST().setToken(process.env.TOKEN);
 (async () => {
     try {
         console.log(`Started refreshing ${commands.length} application (/) commands.`);
-        const data = await rest.put(Routes.applicationCommands(process.env.CLIENTID), { body: commands });
+
+        const route = process.env.TEST_GUILD_ID
+            ? Routes.applicationGuildCommands(process.env.CLIENTID, process.env.TEST_GUILD_ID)
+            : Routes.applicationCommands(process.env.CLIENTID);
+
+        const data = await rest.put(route, { body: commands });
 
         console.log(`Successfully reloaded ${data.length} application (/) commands.`);
     } catch (error) {
